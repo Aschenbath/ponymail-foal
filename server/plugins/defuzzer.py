@@ -215,10 +215,16 @@ def defuzz(formdata: dict, nodate: bool = False, list_override: typing.Optional[
         hname = "header_%s" % header
         if hname in formdata:
             hvalue = formdata[hname]
-            # '-' not allowed in variable names, so we convert here
-            if header == 'messageid':
-                header = 'message-id'
-            must.append({"match_phrase": {header: hvalue}})
+            clauses = must
+            if header == "messageid":
+                # A Message-ID is an exact identifier, including any leading dash.
+                header = "message-id"
+            elif isinstance(hvalue, str) and hvalue.startswith("-") and len(hvalue) > 1:
+                # Apply the prefix to the entire phrase, not to each word.
+                if not hvalue.startswith("--"):
+                    clauses = must_not
+                hvalue = hvalue[1:]
+            clauses.append({"match_phrase": {header: hvalue}})
 
     query_as_bool = {"must": must}
 

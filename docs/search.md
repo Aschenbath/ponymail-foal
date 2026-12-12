@@ -147,7 +147,14 @@ after the colon-separated portion:
 | `&header_body=` | The message body |
 | `&header_messageid=` | The `Message-ID:` header |
 
-These use phrase matching — the value must appear as a contiguous phrase.
+For From, Subject, To and Body, the value is a single phrase. Prefix it with
+`-` to exclude messages containing that phrase **in that field**. For example,
+`&header_subject=-release%20candidate` excludes subjects containing “release
+candidate” but still allows that phrase in the body. Double a leading dash to
+pass it as part of the phrase instead of excluding it (`--1` sends `-1`).
+
+Message-ID always matches the entire identifier. A leading dash is part of
+the ID, not an exclusion.
 
 Example — find emails from "Jim Jagielski" on `dev@community.apache.org` in
 March 2024:

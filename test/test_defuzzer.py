@@ -71,3 +71,39 @@ def test_defuzzer_3():
     dfn = df['must_not']
 
     assert "[{'match': {'subject': 'b'}}, {'match': {'from': 'b'}}, {'match': {'body': 'b'}}]" == str(dfn)
+
+
+@pytest.mark.parametrize("field", ["subject", "from", "to", "body"])
+def test_exclude_header_phrase(field: str) -> None:
+    base = {"list": "dev", "domain": "example.org"}
+    query = defuzz({**base, f"header_{field}": "-release candidate"})
+
+    assert query["must"] == defuzz(base)["must"]
+    assert query["must_not"] == [{"match_phrase": {field: "release candidate"}}]
+
+
+def test_header_exclusions_combine_with_free_text() -> None:
+    base = {"list": "dev", "domain": "example.org", "q": "release -draft"}
+    original = defuzz(base, nodate=True)
+    query = defuzz(
+        {**base, "header_from": "-build bot", "header_subject": "weekly report", "header_to": "-team"},
+        nodate=True,
+    )
+
+    assert query["must"] == [*original["must"], {"match_phrase": {"subject": "weekly report"}}]
+    assert query["must_not"] == [
+        *original["must_not"],
+        {"match_phrase": {"from": "build bot"}},
+        {"match_phrase": {"to": "team"}},
+    ]
+
+
+@pytest.mark.parametrize("value, expected", [("--1", "-1"), ("-", "-"), ("well-known", "well-known")])
+def test_literal_header_dash(value: str, expected: str) -> None:
+    query = defuzz({"header_subject": value, "header_messageid": "-id@example.org"}, list_override="dev@example.org")
+
+    assert "must_not" not in query
+    assert query["must"][-2:] == [
+        {"match_phrase": {"subject": expected}},
+        {"match_phrase": {"message-id": "-id@example.org"}},
+    ]
